@@ -105,9 +105,12 @@ function renderLineSection(classified: ClassifiedLine, cells: EvaluatedCell[]): 
       </tr>`,
     )
     .join("");
-  const hsRecord = classified.hsStatus === "approved"
-    ? `Approved by the reviewer. Suggested code ${formatHs(classified.suggestion.hsCode)} at confidence ${formatConfidence(classified.suggestion.confidence)}. Selected code ${formatHs(classified.selectedHs)}.`
-    : `Not yet approved. Suggested code ${formatHs(classified.suggestion.hsCode)} at confidence ${formatConfidence(classified.suggestion.confidence)}.`;
+  const suggestion = classified.suggestion;
+  const hsRecord = !suggestion
+    ? `Finished code ${formatHs(classified.selectedHs)} confirmed by the user.`
+    : classified.hsStatus === "approved"
+      ? `Approved by the reviewer. Suggested code ${formatHs(suggestion.hsCode)} at confidence ${formatConfidence(suggestion.confidence)}. Selected code ${formatHs(classified.selectedHs)}.`
+      : `Not yet approved. Suggested code ${formatHs(suggestion.hsCode)} at confidence ${formatConfidence(suggestion.confidence)}.`;
   const marketBlocks = lineCells
     .map((cell) => {
       const market = marketById(cell.origin.marketId);
@@ -134,7 +137,7 @@ function renderLineSection(classified: ClassifiedLine, cells: EvaluatedCell[]): 
   return `<section>
     <h2>${escapeHtml(classified.line.sku)}</h2>
     <p>${escapeHtml(classified.line.description)}</p>
-    <p>${escapeHtml(hsRecord)} ${escapeHtml(classified.suggestion.rationale)}</p>
+    <p>${escapeHtml(hsRecord)} ${escapeHtml(suggestion?.rationale ?? "")}</p>
     <p>Process: ${escapeHtml(classified.line.process)}. ${escapeHtml(classified.line.processNote)}</p>
     <p>Ex-works ${escapeHtml(money(classified.line.exWorksAed))} per unit. Direct processing ${escapeHtml(money(classified.line.directProcessingAed))}. Annual quantity ${classified.line.annualQuantity.toLocaleString("en-US")}. This invoice ${classified.line.shipmentQuantity.toLocaleString("en-US")}.</p>
     <table>

@@ -29,6 +29,8 @@ export interface ProductLine {
   sku: string;
   description: string;
   shipmentQuantity: number;
+  /** Finished HS supplied and confirmed by the user. */
+  confirmedHs?: string;
   /** Duty base per unit. In the example shipment this equals ex-works. */
   unitCustomsValueAed: number;
   annualQuantity: number;
@@ -57,7 +59,7 @@ export interface HsSuggestion {
 
 export interface ClassifiedLine {
   line: ProductLine;
-  suggestion: HsSuggestion;
+  suggestion: HsSuggestion | null;
   selectedHs: string;
   hsStatus: HsStatus;
   selectedBy: "model" | "human";
@@ -124,6 +126,7 @@ export type ReasonCode =
   | "rule_not_met"
   | "no_rule"
   | "incomplete_hs"
+  | "missing_material_evidence"
   | "inconsistent_value";
 
 export type CertificatePath =

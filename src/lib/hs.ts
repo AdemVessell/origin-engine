@@ -1,4 +1,16 @@
 /** HS helpers. Comparisons use digits only, so 7604.29 and 760429 are the same code. */
+import type { ClassifiedLine, ProductLine } from "./types";
+
+export function confirmedHsClassification(line: ProductLine): ClassifiedLine | null {
+  if (!line.confirmedHs) return null;
+  return {
+    line,
+    suggestion: null,
+    selectedHs: line.confirmedHs,
+    hsStatus: "approved",
+    selectedBy: "human",
+  };
+}
 
 export function hsDigits(hs: string): string {
   return hs.replace(/\D/g, "");

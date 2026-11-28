@@ -15,6 +15,7 @@ if (!process.execArgv.some((arg) => arg.includes("tsx"))) {
 
 const { MARKETS } = await import("./src/lib/catalog.ts");
 const { DEMO_LINES } = await import("./src/lib/demo-data.ts");
+const { confirmedHsClassification } = await import("./src/lib/hs.ts");
 const { formatAed, formatConfidence } = await import("./src/lib/money.ts");
 const { parseShipmentCsv } = await import("./src/lib/parse-csv.ts");
 const { evaluatePortfolio, summarizePortfolio } = await import("./src/lib/portfolio.ts");
@@ -25,6 +26,8 @@ const USAGE = `Usage:
   node cli.mjs check <lines.csv> [--bom bom.csv] [--markets IN,ID,TR,AU] --json out.json --md out.md
   node cli.mjs demo
 
+Use optional hs_code in the lines CSV for a human-confirmed finished HS code.
+Use one row per destination to include those quantities in a combined total.
 The default model is local. No network call is made unless ORIGIN_LLM=openai.`;
 
 try {
@@ -58,13 +61,14 @@ try {
 
 async function buildReport(lines, markets) {
   const allowed = markets ?? MARKETS.map((market) => market.id);
-  const scoped = lines.map((line) => ({
-    ...line,
-    markets: line.markets.filter((marketId) => allowed.includes(marketId)),
-  }));
   const provider = getProvider();
   const classified = [];
-  for (const line of scoped) {
+  for (const line of lines) {
+    const confirmed = confirmedHsClassification(line);
+    if (confirmed) {
+      classified.push(confirmed);
+      continue;
+    }
     const suggestion = await provider.classifyHs({
       id: line.id,
       description: line.description,
@@ -78,9 +82,20 @@ async function buildReport(lines, markets) {
       selectedBy: "model",
     });
   }
-  const cells = evaluatePortfolio(classified);
+  const cells = evaluatePortfolio(classified).filter((cell) => allowed.includes(cell.origin.marketId));
   const summary = summarizePortfolio(classified, cells);
   return { provider, classified, cells, summary, markets: allowed };
+}
+
+function renderAnnual(summary) {
+  if (summary.indicativeAnnualAed !== null) {
+    return [`Annual preference: ${formatAed(summary.indicativeAnnualAed)}`];
+  }
+  return [
+    "Annual preference: withheld pending destination allocation.",
+    `Allocated rows only: ${formatAed(summary.allocatedAnnualAed)} annually.`,
+    `Full-volume scenarios, do not add across destinations: ${summary.allocationRequiredLineIds.join(", ")}.`,
+  ];
 }
 
 function renderText(report) {
@@ -93,9 +108,10 @@ function renderText(report) {
   ];
   for (const item of report.classified) {
     const review = item.hsStatus === "needs_review";
-    lines.push(
-      `  ${item.line.sku}  ${item.selectedHs}  confidence ${formatConfidence(item.suggestion.confidence)}${review ? "  needs human review" : ""}`,
-    );
+    const source = item.suggestion
+      ? `confidence ${formatConfidence(item.suggestion.confidence)}${review ? "  needs human review" : ""}`
+      : "confirmed by user";
+    lines.push(`  ${item.line.sku}  ${item.selectedHs}  ${source}`);
   }
   lines.push("", "Grid", headerRow(report.markets));
   for (const item of report.classified) {
@@ -103,8 +119,8 @@ function renderText(report) {
   }
   lines.push(
     "",
-    `Annual preference: ${formatAed(report.summary.indicativeAnnualAed)}`,
-    `Awaiting HS review: ${formatAed(report.summary.reviewAnnualAed)}`,
+    ...renderAnnual(report.summary),
+    `Awaiting HS review (allocated rows): ${formatAed(report.summary.reviewAnnualAed)}`,
     `Re-export refusals: ${report.summary.refusedReexportCells}`,
     "",
     "Re-export refusals",
@@ -139,9 +155,9 @@ function renderMarkdown(report) {
     "",
     "EXAMPLE DATA. Not for filing.",
     "",
-    `Annual preference: ${formatAed(report.summary.indicativeAnnualAed)}`,
+    ...renderAnnual(report.summary).flatMap((line) => [line, ""]),
     "",
-    `Awaiting HS review: ${formatAed(report.summary.reviewAnnualAed)}`,
+    `Awaiting HS review (allocated rows): ${formatAed(report.summary.reviewAnnualAed)}`,
     "",
     head,
     rule,
@@ -162,19 +178,34 @@ function renderMarkdown(report) {
         )
       : ["- None."]),
     "",
+    "## User-confirmed finished HS codes",
+    "",
+    ...report.classified.filter((item) => item.selectedBy === "human")
+      .map((item) => `- ${item.line.sku} ${item.selectedHs}`),
+    "",
   ].join("\n");
 }
 
 function reportToJson(report) {
   return {
+    exampleData: true,
     provider: report.provider.id,
-    sendsDataOffBox: report.provider.sendsDataOffBox,
+    sendsDataOffBox: report.provider.sendsDataOffBox && report.classified.some((item) => item.suggestion !== null),
     threshold: CONFIDENCE_THRESHOLD,
     markets: report.markets,
     headlineAnnualAed: report.summary.indicativeAnnualAed,
+    allocatedAnnualAed: report.summary.allocatedAnnualAed,
+    allocationRequiredLineIds: report.summary.allocationRequiredLineIds,
     reviewAnnualAed: report.summary.reviewAnnualAed,
     qualifyingCells: report.summary.qualifyingCells,
     reexportRefusals: report.summary.refusedReexportCells,
+    classifications: report.classified.map((item) => ({
+      lineId: item.line.id,
+      hsCode: item.selectedHs,
+      selectedBy: item.selectedBy,
+      status: item.hsStatus,
+      confidence: item.suggestion?.confidence ?? null,
+    })),
     needsReview: report.classified
       .filter((item) => item.hsStatus === "needs_review")
       .map((item) => ({
@@ -189,6 +220,7 @@ function reportToJson(report) {
       eligible: cell.origin.eligible,
       summary: cell.origin.summary,
       reasonCode: cell.origin.reasonCode,
+      quantityBasis: cell.quantityBasis,
       annualAed: cell.saving.savingAnnualAed,
     })),
   };
@@ -202,6 +234,8 @@ function cellText(report, lineId, marketId) {
   const cell = report.cells.find((item) => item.origin.lineId === lineId && item.origin.marketId === marketId);
   if (!cell) return "—".padEnd(28);
   if (cell.origin.reasonCode === "reexport_no_substantial_transformation") return "Not eligible".padEnd(28);
+  if (cell.origin.reasonCode === "missing_material_evidence") return "Held: missing materials".padEnd(28);
+  if (cell.origin.reasonCode === "incomplete_hs") return "Held: finished HS needed".padEnd(28);
   if (cell.origin.eligible) return `Qualifies ${formatAed(cell.saving.savingAnnualAed)}`.padEnd(28);
   return "No preference".padEnd(28);
 }

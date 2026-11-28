@@ -62,27 +62,30 @@ describe("seeded Al Noor shipment", () => {
     expect(aluTurkiye?.origin.eligible).toBe(false);
 
     const summary = summarizePortfolio(classified, cells);
-    expect(summary.indicativeAnnualAed).toBe(4168800);
-    expect(summary.reviewAnnualAed).toBe(537600);
-    expect(summary.indicativeAnnualAed - summary.reviewAnnualAed).toBe(3631200);
+    expect(summary.indicativeAnnualAed).toBeNull();
+    expect(summary.allocatedAnnualAed).toBe(0);
+    expect(summary.allocationRequiredLineIds).toHaveLength(5);
+    expect(summary.reviewAnnualAed).toBe(0);
     expect(summary.refusedReexportCells).toBe(4);
     expect(summary.reviewLines).toBe(1);
   });
 
   it("changes the valve saving when the reviewer picks the other HS code", async () => {
     const classified = await classifyDemo();
-    const asValve = summarizePortfolio(classified, evaluatePortfolio(classified)).reviewAnnualAed;
+    const asValve = evaluatePortfolio(classified).find(
+      (cell) => cell.origin.lineId === "AN-REG-8481" && cell.origin.marketId === "IN",
+    );
     const switched = classified.map((line) =>
       line.line.id === "AN-REG-8481"
         ? { ...line, selectedHs: "9032.89", hsStatus: "approved" as const, selectedBy: "human" as const }
         : line,
     );
     const asInstrument = summarizePortfolio(switched, evaluatePortfolio(switched));
-    expect(asValve).toBe(537600);
+    expect(asValve?.saving.savingAnnualAed).toBe(192000);
     expect(asInstrument.reviewAnnualAed).toBe(0);
     const instrumentCells = evaluatePortfolio(switched).filter((cell) => cell.origin.lineId === "AN-REG-8481");
     expect(instrumentCells.every((cell) => cell.origin.eligible)).toBe(true);
-    expect(instrumentCells.reduce((total, cell) => total + cell.saving.savingAnnualAed, 0)).toBe(384000);
+    expect(instrumentCells.find((cell) => cell.origin.marketId === "IN")?.saving.savingAnnualAed).toBe(144000);
   });
 
   it("stops and starts qualifications when the weekly changes land", async () => {
@@ -114,8 +117,8 @@ describe("seeded Al Noor shipment", () => {
 
     const beforeTotal = summarizePortfolio(beforeLines, before).indicativeAnnualAed;
     const afterTotal = summarizePortfolio(afterLines, after).indicativeAnnualAed;
-    expect(beforeTotal).toBe(4168800);
-    expect(afterTotal).toBe(3981600);
+    expect(beforeTotal).toBeNull();
+    expect(afterTotal).toBeNull();
   });
 
   it("puts the refusal and the Ministry path in the draft, and never a filing", async () => {

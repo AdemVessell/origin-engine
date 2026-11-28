@@ -58,16 +58,18 @@ node cli.mjs check public/examples/al-noor-lines.csv \
   --md out.md
 ```
 
-`demo` prints the seeded grid, the annual preference in AED, every re-export refusal, and any HS suggestion under 0.85 as needing a person. `check` does the same for a CSV and writes JSON and Markdown. `--bom` can be omitted when the lines have no materials.
+`demo` prints the seeded market scenarios, every re-export refusal, and HS suggestions under 0.85 that need a person. It can also write files with `--json out.json --md out.md`. `check` reads the CSVs and writes JSON and Markdown. The CLI does not export the desk's evidence pack or certificate draft.
+
+Use one row per destination, with its own quantities and associated material rows, for a combined total. Multi-destination rows show separate full-volume scenarios and withhold the combined headline, even when `--markets` limits the display. A processed line without a BOM is held for material origin and value evidence.
 
 ## 80-second demo
 
 1. Open the desk. Point at **EXAMPLE DATA** and **Mock model · local**.
 2. Click **Load the Al Noor shipment**.
 3. Four codes are at or above 0.85. The bronze regulator is 0.64. Choose **8481.80**, because the sale is the machined valve body. Click **Approve codes at or above 0.85**.
-4. Open origin and duty. The headline is **AED 4,168,800**. Click **Show the re-export refusal**. The basmati line reads “Not eligible: re-export, no substantial transformation.” Then open aluminum into India: a heading change passes, regional value content fails, and the rule is an OR, so it qualifies. Türkiye does not.
+4. Open origin and duty. The matrix shows separate market scenarios and the combined headline says **Allocation needed**. Click **Show the re-export refusal**. The basmati line reads “Not eligible: re-export, no substantial transformation.” Then open aluminum into India: a heading change passes, regional value content fails, and the rule is an OR, so it qualifies. Türkiye does not.
 5. Open the evidence pack, then the certificate draft. The draft names the UAE Ministry of Foreign Trade and says it has not been filed. Click **Approve filing pack**, then **Approve, do not file**.
-6. Open the weekly re-check and click **Apply this week’s changes**. The luminaire stops qualifying for India and Türkiye. The aluminum profile starts qualifying for Türkiye. The headline moves to **AED 3,981,600**.
+6. Open the weekly re-check and click **Apply this week’s changes**. The luminaire stops qualifying for India and Türkiye. The aluminum profile starts qualifying for Türkiye.
 
 ## Architecture
 
@@ -129,14 +131,15 @@ Lines columns:
 | `line_id` | Stable id, unique in the file |
 | `sku` | Display code |
 | `description` | What the classifier reads |
+| `hs_code` | Optional human-confirmed finished six-digit HS code, such as 7604.29. Leave blank for an unconfirmed code. |
 | `shipment_qty` | Units on this invoice |
 | `unit_customs_value_aed` | Duty base per unit, AED |
-| `annual_qty` | Units per year, for the headline |
+| `annual_qty` | Annual units allocated to the destination, or full volume for each scenario on a multi-destination row |
 | `ex_works_aed` | Contracted ex-works per unit |
 | `direct_processing_aed` | Labor, energy, and profit treated as originating, per unit |
 | `process` | `wholly_obtained`, `substantial_transformation`, or `reexport` |
 | `process_note` | Plain sentence about the UAE operation |
-| `markets` | `IN`, `ID`, `TR`, `AU`, separated by `\|` |
+| `markets` | One of `IN`, `ID`, `TR`, `AU` for an allocated row. Separate alternative markets by `\|`. |
 
 Bill of materials columns: `line_id`, `material_id`, `description`, `hs_code`, `value_aed` (per finished unit), `originating` (`yes` or `no`), `origin_country`.
 
@@ -185,15 +188,15 @@ Every company, invoice, rate, and rule in the seeded desk is synthetic.
 
 The lines, before the weekly change, using HS 8481.80 for the regulator:
 
-| Line | What happens | Annual preference |
+| Line | What happens | India annual scenario |
 | --- | --- | --- |
-| Dates, wholly obtained | Qualify. Australia’s example MFN rate is already 0. | AED 252,000 |
-| Aluminum profiles | India, Indonesia, and Australia qualify. Türkiye needs 45 percent content and the line is at 38.89 percent. | AED 1,800,000 |
-| LED luminaires | All four qualify. India is content-only, at about 45.24 percent. | AED 1,579,200 |
-| Regulator body | Held until a person picks 8481.80. | AED 537,600 |
+| Dates, wholly obtained | Qualify. Australia’s example MFN rate is already 0. | AED 168,000 |
+| Aluminum profiles | India, Indonesia, and Australia qualify. Türkiye needs 45 percent content and the line is at 38.89 percent. | AED 720,000 |
+| LED luminaires | All four qualify. India is content-only, at about 45.24 percent. | AED 504,000 |
+| Regulator body | Provisional until a person picks 8481.80. | AED 192,000 |
 | Repacked basmati | Not eligible. | AED 0 |
 
-Headline before the re-check: **AED 4,168,800**. After the LED module price moves from AED 160 to AED 220 and the billet price moves from AED 110 to AED 80: **AED 3,981,600**. Choosing HS 9032.89 instead of 8481.80 changes the regulator slice from AED 537,600 to AED 384,000.
+The seeded shipment uses the same full volume as an alternative in each destination. The engine withholds the combined headline. In the India scenario, choosing HS 9032.89 instead of 8481.80 changes the regulator's annual figure from AED 192,000 to AED 144,000.
 
 ## Limits and disclaimer
 

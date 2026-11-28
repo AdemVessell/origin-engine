@@ -132,7 +132,10 @@ function CellCopy({ cell }: { cell: EvaluatedCell }) {
   const refused = cell.origin.reasonCode === "reexport_no_substantial_transformation";
   const title = refused ? "Not eligible" : cell.origin.eligible ? "Qualifies" : "No preference";
   let amount = "—";
-  if (cell.origin.eligible && cell.saving.savingAnnualAed > 0) amount = `${formatAed(cell.saving.savingAnnualAed)} / year`;
+  if (cell.origin.eligible && cell.saving.savingAnnualAed > 0) {
+    const label = cell.quantityBasis === "full_volume_scenario" ? " full-volume scenario" : "";
+    amount = `${formatAed(cell.saving.savingAnnualAed)} / year${label}`;
+  }
   else if (cell.origin.eligible) amount = "No duty gap";
   else if (cell.saving.foregoneAnnualAed > 0) amount = "Not claimable";
   return (
@@ -192,6 +195,7 @@ function Trace({
       <h3 className="mt-1 font-heading text-2xl tracking-tight">{cell.origin.summary}</h3>
       {cell.tariff && (
         <p className="mt-2 text-sm text-muted-foreground">
+          {cell.quantityBasis === "full_volume_scenario" ? "Full-volume scenario. " : ""}
           Example tariff {formatAed(cell.saving.savingAnnualAed)} a year on {cell.saving.annualQuantity.toLocaleString("en-US")} units.
           MFN {cell.tariff.mfnPercent}% · preference {cell.tariff.preferentialPercent}%. {cell.tariff.citation}
         </p>

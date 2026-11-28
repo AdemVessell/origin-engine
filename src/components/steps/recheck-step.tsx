@@ -16,14 +16,14 @@ export function RecheckStep({
   onRestore,
 }: {
   applied: boolean;
-  beforeAnnual: number;
-  afterAnnual: number;
+  beforeAnnual: number | null;
+  afterAnnual: number | null;
   stopped: QualificationChange[];
   started: QualificationChange[];
   onApply: () => void;
   onRestore: () => void;
 }) {
-  const delta = afterAnnual - beforeAnnual;
+  const delta = beforeAnnual === null || afterAnnual === null ? null : afterAnnual - beforeAnnual;
   return (
     <div className="space-y-5">
       <div>
@@ -59,10 +59,14 @@ export function RecheckStep({
           <h3 className="mt-1 font-heading text-2xl tracking-tight">
             {stopped.length} stopped · {started.length} started
           </h3>
-          <p className="mt-1 text-sm">
-            Indicative annual preference moved from {formatAed(beforeAnnual)} to {formatAed(afterAnnual)} ({delta >= 0 ? "+" : "−"}
-            {formatAed(Math.abs(delta))}).
-          </p>
+          {delta === null || beforeAnnual === null || afterAnnual === null ? (
+            <p className="mt-1 text-sm">A combined saving requires quantities allocated by destination.</p>
+          ) : (
+            <p className="mt-1 text-sm">
+              Indicative annual preference moved from {formatAed(beforeAnnual)} to {formatAed(afterAnnual)} ({delta >= 0 ? "+" : "−"}
+              {formatAed(Math.abs(delta))}).
+            </p>
+          )}
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <ChangeList title="Stopped qualifying" items={stopped} tone="fail" />
             <ChangeList title="Started qualifying" items={started} tone="pass" />

@@ -16,6 +16,7 @@ export interface EvaluatedCell {
   saving: DutySaving;
   rule: ProductRule | null;
   tariff: TariffRate | null;
+  quantityBasis: "allocated" | "full_volume_scenario";
 }
 
 export function cellKey(lineId: string, marketId: MarketId): string {
@@ -29,6 +30,7 @@ export function evaluatePortfolio(
 ): EvaluatedCell[] {
   const cells: EvaluatedCell[] = [];
   for (const classified of lines) {
+    const quantityBasis = classified.line.markets.length > 1 ? "full_volume_scenario" : "allocated";
     for (const marketId of classified.line.markets) {
       const rule = findByPrefix(rules, marketId, classified.selectedHs);
       const tariff = findByPrefix(tariffs, marketId, classified.selectedHs);
@@ -49,7 +51,7 @@ export function evaluatePortfolio(
         annualQuantity: classified.line.annualQuantity,
         shipmentQuantity: classified.line.shipmentQuantity,
       });
-      cells.push({ origin, saving, rule, tariff });
+      cells.push({ origin, saving, rule, tariff, quantityBasis });
     }
   }
   return cells;
@@ -97,8 +99,10 @@ export function qualificationChanges(
 }
 
 export interface PortfolioSummary {
-  indicativeAnnualAed: number;
-  /** Qualifying preference that still sits on an HS code under the review threshold. */
+  indicativeAnnualAed: number | null;
+  allocatedAnnualAed: number;
+  allocationRequiredLineIds: string[];
+  /** Allocated qualifying preference on an HS code under the review threshold. */
   reviewAnnualAed: number;
   foregoneAnnualAed: number;
   qualifyingCells: number;
@@ -120,20 +124,28 @@ export function summarizePortfolio(
   let qualifyingCells = 0;
   let refusedReexportCells = 0;
   let failedRuleCells = 0;
+  const allocated = cells.filter((cell) => cell.quantityBasis === "allocated");
+  const allocationRequiredLineIds = [...new Set(
+    cells.filter((cell) => cell.quantityBasis === "full_volume_scenario").map((cell) => cell.origin.lineId),
+  )];
+  const allocatedAnnualAed = sumAnnualSavings(allocated.map((cell) => cell.saving));
   for (const cell of cells) {
+    const allocatedCell = cell.quantityBasis === "allocated";
     if (cell.origin.eligible) {
       qualifyingCells += 1;
-      if (reviewIds.has(cell.origin.lineId)) reviewAnnualAed += cell.saving.savingAnnualAed;
+      if (allocatedCell && reviewIds.has(cell.origin.lineId)) reviewAnnualAed += cell.saving.savingAnnualAed;
     } else if (cell.origin.reasonCode === "reexport_no_substantial_transformation") {
       refusedReexportCells += 1;
-      foregoneAnnualAed += cell.saving.foregoneAnnualAed;
+      if (allocatedCell) foregoneAnnualAed += cell.saving.foregoneAnnualAed;
     } else {
       failedRuleCells += 1;
-      foregoneAnnualAed += cell.saving.foregoneAnnualAed;
+      if (allocatedCell) foregoneAnnualAed += cell.saving.foregoneAnnualAed;
     }
   }
   return {
-    indicativeAnnualAed: sumAnnualSavings(cells.map((cell) => cell.saving)),
+    indicativeAnnualAed: allocationRequiredLineIds.length ? null : allocatedAnnualAed,
+    allocatedAnnualAed,
+    allocationRequiredLineIds,
     reviewAnnualAed: roundAed(reviewAnnualAed),
     foregoneAnnualAed: roundAed(foregoneAnnualAed),
     qualifyingCells,

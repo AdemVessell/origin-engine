@@ -98,7 +98,18 @@ export function evaluateOrigin(input: {
     };
   }
 
-  if (hsDigits(outputHs).length < 6) {
+  if (line.process === "substantial_transformation" && line.bom.length === 0) {
+    const detail = "Provide a bill of materials with the origin and value of each material before assessing this processed good.";
+    return finish({ ...base, rvcBuildDown: null, rvcBuildUp: null }, {
+      eligible: false,
+      reasonCode: "missing_material_evidence",
+      summary: "Origin was not tested. Material origin and value evidence is missing.",
+      certificatePath: "none",
+      trace: [{ id: "materials", title: "Material evidence", detail, outcome: "fail" }],
+    });
+  }
+
+  if (hsDigits(outputHs).length < 6 || formatHs(outputHs) === "0000.00") {
     return finish(base, {
       eligible: false,
       reasonCode: "incomplete_hs",
@@ -108,7 +119,7 @@ export function evaluateOrigin(input: {
         {
           id: "hs",
           title: "HS code",
-          detail: `${formatHs(outputHs) || "Blank"} does not have six digits, so a heading or subheading test cannot run.`,
+          detail: `${formatHs(outputHs) || "Blank"} is missing, too short, or a placeholder. Provide a finished six-digit HS code.`,
           outcome: "fail",
         },
       ],

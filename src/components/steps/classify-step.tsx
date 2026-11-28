@@ -46,14 +46,14 @@ export function ClassifyStep({
           <thead className="border-b border-border text-xs tracking-wide text-muted-foreground uppercase">
             <tr>
               <th className="px-4 py-3 font-medium">Line</th>
-              <th className="px-4 py-3 font-medium">Suggested HS</th>
+              <th className="px-4 py-3 font-medium">Finished HS</th>
               <th className="px-4 py-3 font-medium">Confidence</th>
               <th className="px-4 py-3 font-medium">Status</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((classified) => {
-              const ambiguous = classified.suggestion.confidence < CONFIDENCE_THRESHOLD;
+              const suggestion = classified.suggestion;
               return (
                 <tr key={classified.line.id} className="border-b border-border align-top last:border-0">
                   <td className="px-4 py-4">
@@ -65,16 +65,16 @@ export function ClassifyStep({
                   </td>
                   <td className="px-4 py-4 font-mono text-sm">{formatHs(classified.selectedHs)}</td>
                   <td className="px-4 py-4">
-                    <Confidence value={classified.suggestion.confidence} />
+                    {suggestion ? <Confidence value={suggestion.confidence} /> : "User supplied"}
                   </td>
                   <td className="px-4 py-4">
                     <Status classified={classified} />
-                    {ambiguous && !locked && (
+                    {suggestion && suggestion.confidence < CONFIDENCE_THRESHOLD && !locked && (
                       <div className="mt-3 max-w-sm rounded-lg border border-hold/40 bg-hold-bg p-3" data-testid="hs-review">
                         <p className="text-sm font-medium text-hold">Which code should the origin test use?</p>
-                        <p className="mt-1 text-xs leading-5 text-foreground/80">{classified.suggestion.rationale}</p>
+                        <p className="mt-1 text-xs leading-5 text-foreground/80">{suggestion.rationale}</p>
                         <div className="mt-3 space-y-2">
-                          {classified.suggestion.alternatives.map((alternative) => {
+                          {suggestion.alternatives.map((alternative) => {
                             const selected = classified.selectedHs === alternative.hsCode && classified.hsStatus === "approved";
                             return (
                               <button

@@ -1,3 +1,4 @@
+import { formatHs } from "./hs";
 import type { BomLine, MarketId, ProcessKind, ProductLine } from "./types";
 
 const MARKETS: MarketId[] = ["IN", "ID", "TR", "AU"];
@@ -38,7 +39,7 @@ function fail(error: string): ParseOutcome {
 }
 
 export function serializeShipment(lines: ProductLine[]): { linesCsv: string; bomCsv: string } {
-  const lineRows = [LINE_HEADER.join(",")];
+  const lineRows = [[...LINE_HEADER, "hs_code"].join(",")];
   const bomRows = [BOM_HEADER.join(",")];
   for (const line of lines) {
     lineRows.push(
@@ -54,6 +55,7 @@ export function serializeShipment(lines: ProductLine[]): { linesCsv: string; bom
         line.process,
         csvCell(line.processNote),
         line.markets.join("|"),
+        line.confirmedHs ?? "",
       ].join(","),
     );
     for (const item of line.bom) {
@@ -135,8 +137,12 @@ export function parseShipmentCsv(linesCsv: string, bomCsv: string): ParseOutcome
       .map((item) => item.trim())
       .filter((item): item is MarketId => isMarket(item));
     const requested = cell(row, "markets").split("|").map((item) => item.trim()).filter(Boolean);
-    if (markets.length === 0 || markets.length !== requested.length) {
+    if (markets.length === 0 || markets.length !== requested.length || new Set(markets).size !== markets.length) {
       return fail(`${where} (${lineId}) has markets "${cell(row, "markets") || "(blank)"}". Use IN, ID, TR, or AU, separated by |.`);
+    }
+    const confirmedHs = cell(row, "hs_code");
+    if (confirmedHs && (!/^(?:\d{6}|\d{4}\.\d{2})$/.test(confirmedHs) || formatHs(confirmedHs) === "0000.00")) {
+      return fail(`${where} (${lineId}) has an invalid confirmed hs_code. Use a six-digit finished HS code such as 7604.29, or leave it blank if unconfirmed.`);
     }
     const shipmentQuantity = numberCell(row, "shipment_qty");
     const unitCustomsValueAed = numberCell(row, "unit_customs_value_aed");
@@ -155,6 +161,7 @@ export function parseShipmentCsv(linesCsv: string, bomCsv: string): ParseOutcome
       id: cell(row, "line_id"),
       sku: cell(row, "sku"),
       description: cell(row, "description"),
+      ...(confirmedHs ? { confirmedHs: formatHs(confirmedHs) } : {}),
       shipmentQuantity,
       unitCustomsValueAed,
       annualQuantity,
@@ -194,7 +201,9 @@ function cell(row: Record<string, string>, key: string): string {
 }
 
 function numberCell(row: Record<string, string>, key: string): number | null {
-  const value = Number(cell(row, key));
+  const text = cell(row, key);
+  if (text === "") return null;
+  const value = Number(text);
   return Number.isFinite(value) ? value : null;
 }
 

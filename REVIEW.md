@@ -28,7 +28,7 @@ Node.js must be 22.13 or newer (`engines` in `package.json`, `.nvmrc`, and `scri
 | Re-exported goods do not gain UAE origin. | Early return in `evaluateOrigin` when `process === "reexport"` | Seeded line `AN-RIC-1006`. Summary is exactly `Not eligible: re-export, no substantial transformation.` |
 | Preferential drafts name the Ministry of Foreign Trade. Dubai Chamber is the non-preferential and re-export path. | `src/lib/origin-engine.ts` certificate steps, `src/lib/evidence.ts` (`renderCooDraft`) | Open the certificate draft. `tests/demo-flow.test.ts` asserts both phrases. |
 | The desk never files. | Approve dialog in `src/components/steps/evidence-step.tsx`. Copy in `renderCooDraft` and `renderEvidencePack`. | The confirm button is **Approve, do not file**. No route posts to a government host. |
-| Annual preference is quantity × customs value × the rate gap, in AED, and zero when the line does not qualify. | `src/lib/savings.ts` | `tests/savings.test.ts`. Seeded headline **AED 4,168,800** before the weekly change and **AED 3,981,600** after it (`tests/demo-flow.test.ts`). |
+| Annual preference is quantity × customs value × the rate gap, in AED, and zero when the line does not qualify. A combined headline requires destination allocations. | `src/lib/savings.ts`, `src/lib/portfolio.ts` | `tests/savings.test.ts`, `tests/demo-flow.test.ts`, `tests/cli.test.ts`. |
 | A weekly re-check shows lines that stop and start qualifying. | `src/lib/recheck.ts`, `qualificationChanges` in `src/lib/portfolio.ts` | LED `AN-LED-9405` stops for India and Türkiye. Aluminum `AN-ALU-7604` starts for Türkiye. Indonesia’s luminaire stays on CTSH. |
 | Default mode sends nothing off the machine. A real model is opt-in. | `getProvider` in `src/lib/llm.ts` | `ORIGIN_LLM` unset or `mock` returns the mock even if `LLM_API_KEY` and `LLM_BASE_URL` are set. `ORIGIN_LLM=openai` without both of those throws before any fetch, and the error says no text was sent. Covered in `tests/demo-flow.test.ts`. |
 | CSV errors name the row and the template. | `fail()` in `src/lib/parse-csv.ts` | `tests/csv.test.ts`. |
@@ -57,8 +57,7 @@ Using the seeded shipment and HS **8481.80** for the regulator, before **Apply t
 
 | Check | Value |
 | --- | --- |
-| Indicative annual preference | AED 4,168,800 |
-| Of which the regulator is still under review until approved | AED 537,600 |
+| Combined annual preference | Withheld pending allocation. Market scenarios are separate. |
 | Qualifying cells | 15 |
 | Re-export refusals | 4 |
 | Rule failures | 1 (aluminum into Türkiye, RVC 38.89% against 45%) |
@@ -68,13 +67,13 @@ After the weekly change (LED modules AED 160 → 220, billets AED 110 → 80, ex
 
 | Check | Value |
 | --- | --- |
-| Indicative annual preference | AED 3,981,600 |
+| Combined annual preference | Withheld pending allocation. |
 | Stopped | `AN-LED-9405` India and Türkiye. Content is 30.95%, below 40%. |
 | Started | `AN-ALU-7604` Türkiye, under RVC 45% build-down. |
 | Qualifying cells | 14 |
 | Rule failures | 2 |
 
-Choosing **9032.89** instead of 8481.80 changes only the regulator slice, from AED 537,600 to AED 384,000. The demo script uses 8481.80.
+In the India scenario, choosing **9032.89** instead of 8481.80 changes the regulator result from AED 192,000 to AED 144,000. The demo script uses 8481.80.
 
 ## Example data and limits
 

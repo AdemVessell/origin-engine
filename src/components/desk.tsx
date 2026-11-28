@@ -9,6 +9,7 @@ import { QualifyStep } from "@/components/steps/qualify-step";
 import { RecheckStep } from "@/components/steps/recheck-step";
 import { UploadStep } from "@/components/steps/upload-step";
 import { DEMO_LINES, TRADER } from "@/lib/demo-data";
+import { confirmedHsClassification } from "@/lib/hs";
 import { formatAed } from "@/lib/money";
 import {
   evaluatePortfolio,
@@ -77,28 +78,35 @@ export function Desk() {
     setFiling({ approved: false, at: null });
     setSelected(null);
     try {
-      const response = await fetch("/api/classify", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          lines: lines.map((line) => ({
+      const unresolved = lines.filter((line) => !line.confirmedHs);
+      let suggestions: (HsSuggestion & { id: string })[] = [];
+      let sendsDataOffBox = false;
+      if (unresolved.length) {
+        const response = await fetch("/api/classify", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ lines: unresolved.map((line) => ({
             id: line.id,
             description: line.description,
             process: line.process,
-          })),
-        }),
-      });
-      const body = (await response.json()) as {
-        error?: string;
-        sendsDataOffBox?: boolean;
-        suggestions?: (HsSuggestion & { id: string })[];
-      };
-      if (!response.ok || !body.suggestions) {
-        throw new Error(body.error || `Classification failed (${response.status}). The lines stayed on this machine.`);
+          })) }),
+        });
+        const body = (await response.json()) as {
+          error?: string;
+          sendsDataOffBox?: boolean;
+          suggestions?: (HsSuggestion & { id: string })[];
+        };
+        if (!response.ok || !body.suggestions) {
+          throw new Error(body.error || `Classification failed (${response.status}).`);
+        }
+        suggestions = body.suggestions;
+        sendsDataOffBox = body.sendsDataOffBox === true;
       }
-      setLocal(body.sendsDataOffBox !== true);
-      const next = lines.map((line) => {
-        const suggestion = body.suggestions?.find((item) => item.id === line.id);
+      setLocal(!sendsDataOffBox);
+      const next = lines.map((line): ClassifiedLine => {
+        const confirmed = confirmedHsClassification(line);
+        if (confirmed) return confirmed;
+        const suggestion = suggestions.find((item) => item.id === line.id);
         if (!suggestion) throw new Error(`No HS suggestion for ${line.id}.`);
         return {
           line,
@@ -143,7 +151,7 @@ export function Desk() {
   function approveConfident() {
     setClassified((current) =>
       current?.map((line) =>
-        line.hsStatus === "suggested" && line.suggestion.confidence >= CONFIDENCE_THRESHOLD
+          line.hsStatus === "suggested" && line.suggestion && line.suggestion.confidence >= CONFIDENCE_THRESHOLD
           ? { ...line, hsStatus: "approved", selectedBy: "human" }
           : line,
       ) ?? null,
@@ -274,7 +282,7 @@ export function Desk() {
                     Indicative annual duty preference
                   </p>
                   <p className="font-heading text-4xl tracking-tight sm:text-5xl">
-                    {formatAed(summary.indicativeAnnualAed)}
+                    {summary.indicativeAnnualAed === null ? "Allocation needed" : formatAed(summary.indicativeAnnualAed)}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {TRADER.name} · {TRADER.shipmentId}
@@ -288,9 +296,15 @@ export function Desk() {
                   <Stat label="HS in review" value={String(summary.reviewLines)} />
                 </dl>
               </div>
+              {summary.allocationRequiredLineIds.length > 0 && (
+                <p className="mt-3 text-sm text-hold">
+                  Multi-destination rows show separate full-volume scenarios. Allocate quantities to one row per destination for a combined total.
+                  {" "}Allocated rows total {formatAed(summary.allocatedAnnualAed)} annually.
+                </p>
+              )}
               {summary.reviewAnnualAed > 0 && (
                 <p className="mt-3 text-sm text-hold">
-                  {formatAed(summary.reviewAnnualAed)} of this headline sits on a code under {CONFIDENCE_THRESHOLD.toFixed(2)} and is waiting for a person.
+                  {formatAed(summary.reviewAnnualAed)} on allocated rows is waiting for HS review.
                 </p>
               )}
             </section>
