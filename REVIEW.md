@@ -111,7 +111,7 @@ No contest rubric is in this repo. Do not invent a score.
 - **English only.** UI, drafts, tests, and docs are English. If the contest requires Arabic, that is unmet.
 - **Data leakage.** The default path is local, as above. Turning on `ORIGIN_LLM=openai` does send descriptions and traces to the configured host. The contest rule, if it forbids any external model even as an opt-in, would mean deleting `createOpenAiProvider` rather than leaving it behind a flag. That choice is the owner’s.
 - **Not a filing tool.** If the rubric wants a live submission to the Ministry or the Chamber, this project refuses that on purpose.
-- **License.** There is no `LICENSE` file. `LICENSE-CHOICE.md` compares MIT and Apache-2.0 and tells contributors not to add a license. A public reference release needs the owner to pick one.
+- **License.** MIT (`LICENSE`, copyright 2026 Adem Arkhē). The pinned v0.1.0 tarball predates this wording fix and still has the old README and REVIEW lines saying no license was chosen; its LICENSE file is MIT.
 - **Docker.** `Dockerfile` is optional. The acceptance path is `npm install && npm test && npm start`, including on macOS.
 
 ## Files a reviewer should open first

@@ -218,5 +218,5 @@ This desk does not give customs advice or legal advice. Do not use it for a fili
 - `tests` — engine, savings, CLI, and the provider gate
 - `scripts/start.mjs` — Node check, port check, `npm start` and `--demo`
 - `CONTRIBUTING.md` — how to change the engine
-- `LICENSE-CHOICE.md` — MIT and Apache-2.0, with no license chosen yet
+- `LICENSE` — MIT. `LICENSE-CHOICE.md` keeps the MIT vs Apache-2.0 notes behind that choice
 - `REVIEW.md` — notes for an outside code review
