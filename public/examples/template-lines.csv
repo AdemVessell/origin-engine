@@ -1,0 +1,2 @@
+line_id,sku,description,shipment_qty,unit_customs_value_aed,annual_qty,ex_works_aed,direct_processing_aed,process,process_note,markets
+EXAMPLE-1,EXAMPLE-1,"Replace this description with the finished good",10,100,1000,100,40,substantial_transformation,"Describe the operation that happens in the UAE.",IN|ID|TR|AU

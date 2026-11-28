@@ -1,0 +1,9 @@
+line_id,material_id,description,hs_code,value_aed,originating,origin_country
+AN-ALU-7604,alu-billets,Unwrought aluminum billets,7601.10,110,no,Bahrain
+AN-LED-9405,led-modules,LED modules,8541.41,160,no,Malaysia
+AN-LED-9405,led-drivers,LED drivers,8504.40,70,no,China
+AN-LED-9405,led-housings,"Aluminum housings, made in Dubai",7616.99,40,yes,United Arab Emirates
+AN-REG-8481,reg-bronze,Bronze bars,7407.29,220,no,Chile
+AN-REG-8481,reg-springs,Coil springs,7320.20,30,no,China
+AN-RIC-1006,rice-milled,Milled basmati rice,1006.30,8.4,no,India
+AN-RIC-1006,rice-pouches,Retail pouches,3923.21,0.3,yes,United Arab Emirates
