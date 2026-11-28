@@ -40,7 +40,7 @@ A headless check uses the same engine: `node cli.mjs demo` and `node cli.mjs che
 
 ## Expected test count
 
-`npm test` runs **33 tests** across these files:
+`npm test` runs **36 tests** across these files:
 
 - `tests/origin-engine.test.ts` — shift, de minimis, build-down versus build-up, OR and AND, re-export, wholly obtained
 - `tests/savings.test.ts` — dirham formula and percent formatting
